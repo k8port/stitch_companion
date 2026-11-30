@@ -51,6 +51,7 @@ cd stitch_companion_2
 . Build and start the Docker containers
 
 Run the following commands to build and start the services:
+
 ```bash
 docker-compose build --no-cache
 docker-compose up

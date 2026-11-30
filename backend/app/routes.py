@@ -7,8 +7,13 @@ import os
 
 app = Flask(__name__)
 CORS(app)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
+
+
+def _latest_pattern_path():
+    return os.path.join(app.root_path, 'generated_patterns', 'output_pattern.png')
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -22,6 +27,8 @@ def upload_image():
             return jsonify({'error': 'No file uploaded.'}), 400
 
         image = request.files['image']
+        if not image.filename:
+            return jsonify({'error': 'No file selected.'}), 400
 
         # Corrected: Use the allowed_file function to check the file extension
         if not allowed_file(image.filename):
@@ -29,7 +36,14 @@ def upload_image():
 
         params = request.form
         image_type = params.get('image_type', 'painting')
-        color_count = int(params.get('color_count', 10))
+        try:
+            color_count = int(params.get('color_count', 10))
+        except ValueError:
+            return jsonify({'error': 'color_count must be an integer.'}), 400
+
+        if color_count <= 0:
+            return jsonify({'error': 'color_count must be greater than zero.'}), 400
+
         thread_brand = params.get('thread_brand', 'DMC')
 
         # Debug log
@@ -38,12 +52,15 @@ def upload_image():
         processed_image = process_image(image, image_type)
         pattern = generate_pattern(processed_image, image_type, color_count, thread_brand)
 
+        if pattern is None:
+            return jsonify({'error': 'Pattern generation failed.'}), 500
+
         # Save and send pattern file to front-end
         save_dir = os.path.join(app.root_path, 'generated_patterns')
         if not os.path.exists(save_dir):
             os.makedirs(save_dir)
 
-        pattern_file = os.path.join(save_dir, "output_pattern.png")
+        pattern_file = _latest_pattern_path()
         pattern.save(pattern_file)
         
         if os.path.exists(pattern_file):
@@ -59,14 +76,18 @@ def upload_image():
 
 @app.route('/preview', methods=['GET'])
 def preview_pattern():
-    # Preview logic
-    pass
+    pattern_file = _latest_pattern_path()
+    if not os.path.exists(pattern_file):
+        return jsonify({'error': 'No generated pattern available.'}), 404
+    return send_file(pattern_file, mimetype='image/png', as_attachment=False)
 
 
 @app.route('/download', methods=['GET'])
 def download_pattern():
-    # Download logic
-    pass
+    pattern_file = _latest_pattern_path()
+    if not os.path.exists(pattern_file):
+        return jsonify({'error': 'No generated pattern available.'}), 404
+    return send_file(pattern_file, mimetype='image/png', as_attachment=True, download_name='pattern.png')
 
 
 if __name__ == '__main__':

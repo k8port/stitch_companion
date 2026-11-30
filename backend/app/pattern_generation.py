@@ -10,6 +10,7 @@ def generate_pattern(image, image_type, color_count, thread_brand):
         return generate_icon_pattern(image)
     elif image_type == 'illustration':
         return generate_illustration_pattern(image)
+    raise ValueError(f"Unsupported image_type: {image_type}")
 
 def generate_painting_pattern(image, color_count):
     image = np.array(image)
@@ -23,11 +24,11 @@ def generate_painting_pattern(image, color_count):
     return Image.fromarray(processed_image)
 
 def generate_icon_pattern(image):
-    gray = cv2.cvtColor(np.array(image), cv2.COLOR_BGR2GRAY)
+    # The icon pipeline already passes a grayscale PIL image from process_image().
+    gray = np.array(image)
     edges = cv2.Canny(gray, 100, 200)
     return Image.fromarray(edges)
 
 def generate_illustration_pattern(image):
-    # Implement cropping, background removal here
-    pass
+    raise NotImplementedError("Illustration mode is not implemented yet.")
 
